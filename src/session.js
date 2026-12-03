@@ -176,6 +176,20 @@ export class RecordingSession extends EventEmitter {
     this.pending.add(job);
   }
 
+  /** What's been transcribed so far, for questions asked mid-call. */
+  snapshot() {
+    const utterances = mergeUtterances(this.utterances);
+    return {
+      utterances,
+      meta: {
+        channelName: this.voiceChannel.name,
+        startedAt: this.startedAt,
+        durationText: formatClock(this.elapsedMs),
+        participants: [...new Set(utterances.map((u) => u.speaker))],
+      },
+    };
+  }
+
   /** Stop listening, leave the channel, and wait for all transcriptions to finish. Idempotent. */
   stop() {
     this.stopPromise ??= (async () => {

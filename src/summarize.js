@@ -88,6 +88,31 @@ export function chunkLines(text, maxChars) {
   return chunks;
 }
 
+/** If a transcript is too long for one request, keep the start and the end. */
+function fitTranscript(transcript, maxChars = MAX_CHARS_PER_REQUEST) {
+  if (transcript.length <= maxChars) return transcript;
+  const half = Math.floor(maxChars / 2);
+  return `${transcript.slice(0, half)}\n[… middle of the call omitted for length …]\n${transcript.slice(-half)}`;
+}
+
+/**
+ * Answer a free-form question about a call ("what did Sam say about the budget?").
+ * @param {string} transcript
+ * @param {{channelName: string, participants: string[], durationText: string, startedAt: Date}} meta
+ * @param {string} question
+ * @param {{inProgress?: boolean}} [opts]
+ */
+export async function answerQuestion(transcript, meta, question, { inProgress = false } = {}) {
+  const header = `Channel: #${meta.channelName}\nStarted: ${meta.startedAt.toISOString()}\nDuration: ${meta.durationText}${inProgress ? ' (call still in progress)' : ''}\nParticipants: ${meta.participants.join(', ')}`;
+  return callClaude({
+    system: `${SYSTEM_PROMPT}
+Answer the user's question using only the transcript. Quote short phrases and cite timestamps like [12:34] where helpful.
+If the transcript doesn't contain the answer, say so plainly. Keep answers under 250 words and use Discord markdown.`,
+    user: `${header}\n\n<transcript>\n${fitTranscript(transcript)}\n</transcript>\n\nQuestion: ${question}`,
+    maxTokens: 800,
+  });
+}
+
 /**
  * Summarize a transcript.
  * @param {string} transcript  lines like "[00:12] Alice: hello"

@@ -3,9 +3,12 @@
 **A Discord bot that sits in your voice call, listens, and drops a clean summary in chat when you're done** — what the call was about, key points, decisions, action items (with owners), and open questions, plus the full timestamped transcript as a Markdown file.
 
 ```
-/scribe start   → joins your voice channel and starts taking notes
-/scribe status  → how long it's been recording, who's been transcribed
-/scribe stop    → leaves and posts the summary
+/scribe start     → joins your voice channel and starts taking notes
+/scribe status    → how long it's been recording, who's been transcribed
+/scribe stop      → leaves and posts the summary
+/scribe ask       → ask about the live call or a past one ("what did we decide about the launch?")
+/scribe history   → list recent calls in this server
+/scribe recap     → re-post a past call's summary and transcript
 ```
 
 It also wraps up automatically when everyone leaves the channel.
@@ -72,6 +75,15 @@ npm start
 
 On startup it prints a voice dependency report — check that an Opus library and DAVE show up.
 
+### Or run it with Docker
+
+```bash
+docker build -t echoscribe .
+docker run -d --name echoscribe --env-file .env -v echoscribe-data:/app/data --restart unless-stopped echoscribe
+```
+
+(Run `npm run deploy-commands` once from your machine first to register the slash commands.)
+
 ## Configuration
 
 All settings live in `.env` (see [`.env.example`](.env.example)):
@@ -87,10 +99,11 @@ All settings live in `.env` (see [`.env.example`](.env.example)):
 | `MIN_SEGMENT_MS` | `600` | Ignore coughs and blips |
 | `MAX_SEGMENT_SECONDS` | `30` | Long monologues are split into pieces |
 | `AUTO_LEAVE_SECONDS` | `60` | Wrap up after the channel is empty this long |
+| `DATA_DIR` | `./data` | Where past calls (summary + transcript JSON) are saved |
 
 ## Privacy & consent
 
-Recording people has legal implications in many places (some require everyone's consent). EchoScribe announces itself in chat when it starts, shows up in the voice channel member list, and never stores audio on disk — chunks are held in memory only until they're transcribed. Transcripts and summaries are sent to the speech-to-text provider and to Anthropic. Tell people before you record them.
+Recording people has legal implications in many places (some require everyone's consent). EchoScribe announces itself in chat when it starts, shows up in the voice channel member list, and never stores audio on disk — chunks are held in memory only until they're transcribed. Transcripts and summaries of finished calls are saved as JSON under `DATA_DIR` so `/scribe ask`, `history` and `recap` work; delete that folder to wipe them. Transcripts and summaries are sent to the speech-to-text provider and to Anthropic. Tell people before you record them.
 
 ## Development
 
@@ -104,7 +117,8 @@ src/
   session.js          One recording: per-speaker receive, chunking, background transcription
   audio.js            PCM downmix/resample, WAV encoding, RMS level
   transcribe.js       Speech-to-text client + Whisper hallucination filter
-  summarize.js        Claude summary (with map-reduce for very long calls)
+  summarize.js        Summaries + Q&A via Claude (map-reduce for very long calls)
+  storage.js          Saves past calls as JSON files
   format.js           Transcript text/Markdown and the Discord embed
   commands.js         /scribe definition
   deploy-commands.js  Registers slash commands
@@ -113,11 +127,13 @@ src/
 ## Roadmap
 
 - [ ] Live captions channel (post lines as they're transcribed)
-- [ ] `/scribe ask <question>` — ask questions about the current or last call
-- [ ] Save past summaries and search them
+- [x] `/scribe ask <question>` — ask questions about the current or a past call
+- [x] Save past calls (`/scribe history`, `/scribe recap`)
+- [ ] Search across all past calls
 - [ ] Per-server settings (summary language, auto-join, where to post)
 - [ ] Local Whisper option for fully self-hosted transcription
-- [ ] Dockerfile / one-click deploy
+- [x] Dockerfile
+- [ ] One-click deploy (Railway / Fly.io)
 
 ## Caveats
 
